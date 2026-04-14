@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    container_name: industria-java
+    volumes:
+      - sqlite_data:/data
+
+volumes:
+  sqlite_data:
