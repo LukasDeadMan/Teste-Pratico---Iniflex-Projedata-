@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -34,26 +35,53 @@ public class FuncionarioService {
         return repository.listarTodos();
     }
 
-    public void removerJoao() {
-        repository.removerPorNome("João");
+    public List<Funcionario> listarOrdenadosPorId() {
+        return repository.listarTodos()
+                .stream()
+                .sorted(Comparator.comparing(Funcionario::getId))
+                .toList();
     }
 
-    public void aplicarAumentoDeDezPorCento() {
+    public int removerPorId(int id) {
+        return repository.removerPorId(id);
+    }
+
+    public List<Funcionario> buscarPorNome(String nome) {
+        String nomeNormalizado = nome == null ? "" : nome.trim();
+
+        return repository.listarTodos()
+                .stream()
+                .filter(funcionario -> funcionario.getNome().equalsIgnoreCase(nomeNormalizado))
+                .sorted(Comparator.comparing(Funcionario::getId))
+                .toList();
+    }
+
+    public int aplicarAumentoDeDezPorCento() {
         List<Funcionario> funcionarios = repository.listarTodos();
+        // O LinkedHashMap mantém a ordem da leitura caso a impressão dependa dela depois.
+        Map<Integer, BigDecimal> salariosAtualizadosPorId = new LinkedHashMap<>();
 
         for (Funcionario funcionario : funcionarios) {
             BigDecimal novoSalario = funcionario.getSalario()
                     .multiply(new BigDecimal("1.10"))
                     .setScale(2, RoundingMode.HALF_UP);
 
-            repository.atualizarSalarioPorNome(funcionario.getNome(), novoSalario);
+            salariosAtualizadosPorId.put(funcionario.getId(), novoSalario);
         }
+
+        return repository.atualizarSalariosPorId(salariosAtualizadosPorId);
     }
 
     public Map<String, List<Funcionario>> agruparPorFuncao() {
         return repository.listarTodos()
                 .stream()
-                .collect(Collectors.groupingBy(Funcionario::getFuncao));
+                .sorted(Comparator.comparing(Funcionario::getFuncao).thenComparing(Funcionario::getNome))
+                // LinkedHashMap preserva a ordem calculada acima para a impressão no console.
+                .collect(Collectors.groupingBy(
+                        Funcionario::getFuncao,
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
     }
 
     public List<Funcionario> buscarAniversariantes(int... meses) {
@@ -94,6 +122,7 @@ public class FuncionarioService {
     }
 
     public BigDecimal calcularQuantidadeSalariosMinimos(Funcionario funcionario) {
+        // A divisão é arredondada para duas casas para manter a saída monetária consistente.
         return funcionario.getSalario().divide(SALARIO_MINIMO, 2, RoundingMode.HALF_UP);
     }
 
